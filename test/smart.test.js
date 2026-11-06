@@ -99,3 +99,20 @@ test('shouldSpeak agrees with smartSummary', () => {
   assert.equal(shouldSpeak('Done, tests pass.').speak, false);
   assert.equal(shouldSpeak('The build failed.').reason, 'blocker');
 });
+
+// Issue #1: a heading with the text right under it (no blank line) was joined
+// with that text, so the question or failure was read as part of the heading
+// and smart mode stayed silent.
+test('a heading never swallows the question or failure right under it', () => {
+  const q = smartSummary('Done with the migration.\n\n## Decision needed\nShould I drop the table or keep it?');
+  assert.equal(q.kind, 'question');
+  assert.equal(q.text, 'Should I drop the table or keep it?');
+
+  const b = smartSummary('Summary of work.\n\n### Status\nThe build failed.');
+  assert.equal(b.kind, 'blocker');
+  assert.match(b.text, /The build failed\./);
+
+  // Prose that wraps onto a second line is still joined back together.
+  const wrapped = smartSummary('Which database should I use for the\naudit log table?');
+  assert.equal(wrapped.text, 'Which database should I use for the audit log table?');
+});

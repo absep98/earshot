@@ -186,13 +186,17 @@ function render(raw) {
   //    and heading markers are still present to detect a genuine new block.
   //    Linear time: parts are collected in an array and joined once. Re-building
   //    a growing string for every wrapped line took ~10s on a 580 KB message.
+  //    A heading is one line: the text under it never joins it, even with no
+  //    blank line between, or a question under "## Decision needed" would be
+  //    read as part of the heading and never spoken (issue #1).
   const BLOCK_START = /^[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|>[ \t]?|\|)/;
+  const HEADING_LINE = /^[ \t]*#{1,6}[ \t]/;
   const merged = [];
   let parts = null;
   let last = '';
   for (const line of s.split('\n')) {
     const text = line.trim();
-    if (parts && last && text && !BLOCK_START.test(line) && !/[.!?:]$/.test(last)) {
+    if (parts && last && text && !BLOCK_START.test(line) && !HEADING_LINE.test(parts[0]) && !/[.!?:]$/.test(last)) {
       parts.push(text);
       last = text;
     } else {
