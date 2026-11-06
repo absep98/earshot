@@ -116,3 +116,34 @@ test('a heading never swallows the question or failure right under it', () => {
   const wrapped = smartSummary('Which database should I use for the\naudit log table?');
   assert.equal(wrapped.text, 'Which database should I use for the audit log table?');
 });
+
+// Neighbours of issue #1: other lines that stand alone must not swallow the line
+// under them, and their markup must never be spoken.
+test('the line under an empty heading, an underline, a divider or a bold title is its own sentence', () => {
+  const ask = 'Should I drop the table or keep it?';
+  const pre = 'I finished the migration.\n\n';
+  for (const [name, body] of [
+    ['empty heading', `##\n${ask}`],
+    ['setext ===', `Decision needed\n===============\n${ask}`],
+    ['setext ---', `Decision needed\n---------------\n${ask}`],
+    ['divider', `---\n${ask}`],
+    ['bold title', `**Decision needed**\n${ask}`],
+    ['bold title, underscores', `__Decision needed__\n${ask}`]
+  ]) {
+    const r = smartSummary(pre + body);
+    assert.equal(r.kind, 'question', name);
+    assert.match(r.text, /Should I drop the table or keep it\?$/, name);
+    assert.doesNotMatch(r.text, /[=#]|-{3}|needed Should/, name);
+  }
+});
+
+test('a heading inside a quote is not read out with its hash marks', () => {
+  const r = smartSummary('Done.\n\n> ## Decision\n> Should I drop the table or keep it?');
+  assert.equal(r.kind, 'question');
+  assert.doesNotMatch(r.text, /#/);
+});
+
+test('bold words inside a sentence still wrap with it', () => {
+  const r = smartSummary('Should I drop the **orders**\ntable or keep it?');
+  assert.equal(r.text, 'Should I drop the orders table or keep it?');
+});

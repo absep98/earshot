@@ -186,20 +186,27 @@ function render(raw) {
   //    and heading markers are still present to detect a genuine new block.
   //    Linear time: parts are collected in an array and joined once. Re-building
   //    a growing string for every wrapped line took ~10s on a 580 KB message.
-  //    A heading is one line: the text under it never joins it, even with no
+  //    Some lines stand alone: a heading (even an empty "##"), a divider or a
+  //    setext underline ("===", "---"), and a line that is wholly bold, which
+  //    Claude uses as a title. The line under one never joins it, even with no
   //    blank line between, or a question under "## Decision needed" would be
   //    read as part of the heading and never spoken (issue #1).
-  const BLOCK_START = /^[ \t]*(?:#{1,6}[ \t]|[-*+][ \t]|\d+[.)][ \t]|>[ \t]?|\|)/;
-  const HEADING_LINE = /^[ \t]*#{1,6}[ \t]/;
+  const BLOCK_START = /^[ \t]*(?:#{1,6}(?:[ \t]|$)|[-*+][ \t]|\d+[.)][ \t]|>[ \t]?|\|)/;
+  const RULE_LINE = /^[ \t]*(?:(?:[-*_][ \t]*){3,}|=+[ \t]*)$/;
+  const BOLD_LINE = /^[ \t]*(\*\*|__)(?=\S).*\S\1[ \t]*$/;
+  const standsAlone = (l) => (BLOCK_START.test(l) && /^[ \t]*#/.test(l)) || RULE_LINE.test(l) || BOLD_LINE.test(l);
   const merged = [];
   let parts = null;
   let last = '';
+  let closed = false; // the block's first line stands alone: nothing joins it
   for (const line of s.split('\n')) {
     const text = line.trim();
-    if (parts && last && text && !BLOCK_START.test(line) && !HEADING_LINE.test(parts[0]) && !/[.!?:]$/.test(last)) {
+    const alone = text !== '' && standsAlone(line);
+    if (parts && last && text && !closed && !alone && !BLOCK_START.test(line) && !/[.!?:]$/.test(last)) {
       parts.push(text);
       last = text;
     } else {
+      closed = alone;
       if (parts) merged.push(parts.join(' '));
       parts = [line];
       last = text;
@@ -211,11 +218,12 @@ function render(raw) {
   // 4. Markup that carries no sound. Headings and list items leave a marker.
   s = s.replace(/<!--[\s\S]*?-->/g, '');
   s = s.replace(/^[ \t]*(?:[-*_][ \t]*){3,}$/gm, '');          // horizontal rules
+  s = s.replace(/^[ \t]*=+[ \t]*$/gm, '');                      // setext underlines
   s = s.replace(/!\[[^\]]*\]\([^)]*\)/g, '');                   // images
   s = s.replace(/\[([^\]]+)\]\([^)]*\)/g, '$1');                // links -> text
   s = s.replace(/<https?:\/\/[^>]+>|https?:\/\/\S+/g, 'a link');
-  s = s.replace(/^[ \t]{0,3}#{1,6}[ \t]+/gm, HEADING);          // heading markers
-  s = s.replace(/^[ \t]*>[ \t]?/gm, '');                        // blockquotes
+  s = s.replace(/^[ \t]*>[ \t]?/gm, '');                        // blockquotes, before headings
+  s = s.replace(/^[ \t]{0,3}#{1,6}(?:[ \t]+|$)/gm, HEADING);    // heading markers, empty ones too
 
   // 5. Inline code: two views.
   s = s.replace(/`([^`\n]+)`/g, (_m, inner) => codeSpan(inner));

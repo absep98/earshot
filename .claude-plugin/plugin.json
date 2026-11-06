@@ -2,7 +2,7 @@
   "name": "pipe-up",
   "displayName": "Pipe Up",
   "description": "Hear what your coding agent did, without reading it. Speaks only when Claude asks you something or gets stuck, and names which session needs you. Fully offline.",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "author": {
     "name": "Abhishek Sharma",
     "url": "https://github.com/absep98"

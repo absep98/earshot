@@ -1,6 +1,6 @@
 {
   "name": "pipe-up",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "private": true,
   "description": "Hear what your coding agent did, without reading it. A Claude Code plugin.",
   "license": "MIT",
